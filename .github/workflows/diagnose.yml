@@ -11,5 +11,5 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api repos/fenraoA/Tools3000/actions/jobs/151868421555/logs > build.log
+          gh api --allow-escape-sequences repos/fenraoA/Tools3000/actions/jobs/151868421555/logs > build.log
           grep -Ei 'error([ :[]|$)|failed:|fatal|panic' build.log | cut -c 30-440 | head -40
