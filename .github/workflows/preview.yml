@@ -1,0 +1,49 @@
+name: Build Tools3000 Preview
+on:
+  push:
+    branches: [preview]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tools3000-preview-x64
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ${{ runner.temp }}/vcpkg-archives
+          key: preview-x64-${{ hashFiles('vcpkg.json', 'src/**/Cargo.lock') }}
+          restore-keys: preview-x64-
+      - name: Build unsigned x64 preview
+        shell: pwsh
+        run: |
+          ./deploy.ps1 -Configuration Release -Arch x64 -SkipTests -SkipInstaller -BinaryCacheDir "$env:RUNNER_TEMP/vcpkg-archives"
+          if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" }
+          foreach ($file in 'Tools3000.exe','Tools3000Core.dll','Tools3000_WindowKit.exe','ui/index.html') {
+            if (!(Test-Path -LiteralPath "deploy_dist/$file")) { throw "Missing $file" }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tools3000-Preview-x64
+          path: deploy_dist/
+          if-no-files-found: error
+          retention-days: 7
