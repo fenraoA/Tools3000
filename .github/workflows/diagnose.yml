@@ -1,0 +1,15 @@
+name: Preview diagnostics
+on:
+  push:
+    branches: [diagnose-preview-1]
+permissions:
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/fenraoA/Tools3000/actions/jobs/151868421555/logs > build.log
+          grep -Ei 'error([ :[]|$)|failed:|fatal|panic' build.log | cut -c 30-440 | head -40
