@@ -25,7 +25,8 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: deps
         with:
           path: |
             ~/.cargo/registry
@@ -36,11 +37,25 @@ jobs:
       - name: Build unsigned x64 preview
         shell: pwsh
         run: |
-          ./deploy.ps1 -Configuration Release -Arch x64 -SkipTests -SkipInstaller -BinaryCacheDir "$env:RUNNER_TEMP/vcpkg-archives"
+          try {
+            ./deploy.ps1 -Configuration Release -Arch x64 -SkipTests -SkipInstaller -BinaryCacheDir "$env:RUNNER_TEMP/vcpkg-archives" 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/preview.log"
+          } catch {
+            Select-String -Path "$env:RUNNER_TEMP/preview.log" -Pattern "error[: ]|fatal|panicked|failed:" | Select-Object -First 15 | ForEach-Object { Write-Host $_.Line }
+            throw
+          }
           if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" }
           foreach ($file in 'Tools3000.exe','Tools3000Core.dll','Tools3000_WindowKit.exe','ui/index.html') {
             if (!(Test-Path -LiteralPath "deploy_dist/$file")) { throw "Missing $file" }
           }
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() && steps.deps.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ${{ runner.temp }}/vcpkg-archives
+          key: ${{ steps.deps.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
         with:
           name: Tools3000-Preview-x64

@@ -567,9 +567,11 @@ try {
         Get-ChildItem -Path (Join-Path $ScriptDir "plugins") -Filter "*.in" -File -ErrorAction SilentlyContinue |
             ForEach-Object { $_.FullName.Substring($ScriptDir.Length) }
     ) | Sort-Object
+    $BuildTesting = if ($SkipTests) { "OFF" } else { "ON" }
     $ConfigureFingerprint = Get-StringSha256Hex -Text (
         "v2|$ProjectVersion|$Arch|$StaticAnalysis|$VcpkgToolchain|$VcpkgInstalledDir|$($CMakeExtraArgs -join ';')|$CmakeListsHash|$VcpkgJsonHash|" + ($SrcFileInventory -join "`n")
     )
+    $ConfigureFingerprint += "-tests-$BuildTesting"
     $SavedConfigureFingerprint = if (Test-Path -LiteralPath $ConfigureStampPath) { (Get-Content -LiteralPath $ConfigureStampPath -Raw).Trim() } else { "" }
     $GeneratedVersionCpp = Join-Path $BuildDir "generated\Tools3000Version.cpp"
     $GeneratedVersionRc = Join-Path $BuildDir "generated\Tools3000_version.rc"
@@ -586,7 +588,7 @@ try {
         } elseif (-not (Test-Path -LiteralPath $CMakeCachePath)) {
             $CMakePlatformArgs = @("-A", "x64")
         }
-        cmake -B $BuildDir -S . @CMakePlatformArgs -DCMAKE_TOOLCHAIN_FILE="$VcpkgToolchain" `
+        cmake -B $BuildDir -S . @CMakePlatformArgs "-DBUILD_TESTING:BOOL=$BuildTesting" -DCMAKE_TOOLCHAIN_FILE="$VcpkgToolchain" `
             -DVCPKG_TARGET_TRIPLET="$VcpkgTargetTriplet" -DVCPKG_INSTALLED_DIR="$VcpkgInstalledDir" @CMakeExtraArgs
         if ($LASTEXITCODE -ne 0) {
             throw "CMake 配置失败！退出码: $LASTEXITCODE"
