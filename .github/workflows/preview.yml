@@ -9,6 +9,17 @@ concurrency:
   group: tools3000-preview-x64
   cancel-in-progress: true
 jobs:
+  window-kit-tests:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run Alt drag tests
+        working-directory: src/window_kit
+        run: cargo test --bin Tools3000_WindowKit alt_drag::tests
   build:
     runs-on: windows-2022
     timeout-minutes: 330
